@@ -29,8 +29,11 @@ button.go{background:var(--go);color:var(--goink);border-color:var(--go)}
 button.small{width:auto;min-height:44px;padding:6px 14px;font-size:15px}
 button:disabled{opacity:.5}button+button{margin-top:10px}
 label{display:block;font-weight:600;margin:12px 0 4px}
-input[type=text]{font:inherit;width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+select,input[type=text],input[type=number]{font:inherit;width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
 .check{display:flex;gap:10px;align-items:flex-start;font-weight:400}.check input{width:24px;height:24px;flex:none;margin:1px 0 0}
+.good{border-color:var(--ok)}.bad{border-color:var(--warn);background:var(--warnbg)}.bad h2{color:var(--warn)}
+.opt{display:flex;gap:12px;align-items:center;font-weight:400;border:1px solid var(--line);border-radius:12px;padding:12px;margin:8px 0;min-height:50px}.opt input{width:22px;height:22px;flex:none;margin:0}.opt:has(input:checked){border-color:var(--go);box-shadow:inset 0 0 0 1px var(--go)}
+td button{width:44px;min-height:44px;padding:0;margin:0!important;border:0;background:none;color:inherit}
 .warn{background:var(--warnbg);color:var(--warn);border-radius:10px;padding:12px;margin:12px 0}
 .bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin:8px 0 14px}.bar i{display:block;height:100%;background:var(--go)}
 table{width:100%;border-collapse:collapse;font-size:15px}td,th{padding:8px 4px;border-top:1px solid var(--line);text-align:left}th{border:0;color:var(--mute);font-weight:600}
@@ -50,17 +53,19 @@ ul{padding-left:20px;margin:0 0 12px}li{margin-bottom:6px}
 <body>
 <main>
   <header><h1 id="title"></h1><button class="small" id="lang"></button></header>
-  <div id="app" aria-live="polite"></div>
+  <div id="stat" aria-live="polite"></div>
+  <div id="app"></div>
 </main>
 <div id="rec"><div id="recTop"><span id="clock"></span><button id="cancel"></button></div><div id="recBody"></div></div>
 
 <script>
 "use strict";
 const ACT = ["pocket","mount","read","type","call"], ROUNDS = 3;
+const VAR = {pocket:["front","jacket","bag"],mount:["portrait","landscape","flat"],read:["right","left","both"],type:["right","left","both"],call:["right_ear","left_ear","speaker"]};
 const T = {
 en:{title:"Ride Data Collector",other:"中文",
  consentH:"Before you start",
- consent:["You will sit on a PARKED e-bike or an exercise bike and hold your phone in five ways.","The page records movement and rotation of the phone. It does not record sound, camera, location, or what you type.","Files are named with your code, such as P01. Do not enter your real name.","Files are sent to the researcher's private Google Drive.","You can stop at any time. To remove your data, give the researcher your code."],
+ consent:["You will sit on a PARKED e-bike or an exercise bike and hold your phone in five ways.","The page records movement and rotation of the phone. It does not record sound, camera, location, or what you type.","You also give your phone model, bike type and, if you like, handlebar height and body height.","Files are named with your code, such as P01. Do not enter your real name.","Files are sent to the researcher's private Google Drive.","You can stop at any time. To remove your data, give the researcher your code."],
  contact:"Researcher",agree:"I am 18 or older, I have read this, and I agree to take part.",parked:"My bike is parked. I will not ride during any recording.",
  pid:"Your participant code",pidHint:"For example P01",code:"Study password",model:"Phone model",modelHint:"For example iPhone 14 or Xiaomi 13",
  next:"Continue",badPid:"Use a code like P01.",needAll:"Please fill in every box and tick both boxes.",
@@ -77,12 +82,18 @@ en:{title:"Ride Data Collector",other:"中文",
  abortHidden:"The recording stopped because you left the page or the screen turned off. Please do it again.",cancelled:"Recording cancelled.",
  qBad:"This recording has a problem",qHz:"The sensor was too slow. Turn off battery saver and try again.",qGap:"Some data is missing. Close other apps and try again.",redo:"Do it again",keep:"Keep it anyway",
  noLock:"Your phone may turn its screen off. Set screen auto-lock to at least 5 minutes before you start.",
- names:{pocket:"In pocket",mount:"On the handlebar",read:"In hand, reading",type:"In hand, typing",call:"At your ear",test:"Test"},
- how:{pocket:"Tap start, then put the phone in your front trouser pocket. Sit on the parked bike with both hands on the handlebar.",mount:"Fix the phone in the handlebar mount. Tap start, then put both hands on the handlebar and move it gently as if steering.",read:"Hold the phone in one hand and keep the other hand on the handlebar. Read the text on the screen and scroll.",type:"Hold the phone and copy the text on the screen into the box. Your typing is not saved.",call:"Do not make a real call. Tap start, hold the phone at your ear and talk as if you are on a call.",test:"Hold the phone and move it gently for 30 seconds."},
+ names:{pocket:"In pocket",mount:"On the handlebar",read:"In hand, reading",type:"In hand, typing",call:"Call or voice message",test:"Test"},
+ how:{pocket:"Tap start, then put the phone in the place chosen below. Sit on the parked bike with both hands on the handlebar.",mount:"Keep the bike parked. Fix the phone in the handlebar mount as chosen below. Tap start, then put both hands on the handlebar and move it gently as if steering.",read:"Hold the phone as chosen below. Keep a free hand on the handlebar. Read the text on the screen and scroll.",type:"Hold the phone as chosen below and copy the text on the screen into the box. Your typing is not saved.",call:"Do not make a real call. Tap start, hold the phone as chosen below. Talk and listen in turns, as in a real call or voice message.",test:"Hold the phone and move it gently for 30 seconds."},
+ stGood:"All files are in Google Drive",stGoodN:n=>n+(n===1?" file was":" files were")+" received and saved. Nothing is waiting.",
+ stBad:n=>n+(n===1?" file is":" files are")+" NOT sent yet",stBadP:"They are safe on this phone. Do not clear your browser data.",last:"Last saved in Drive",
+ pwWrong:"The study password is wrong, so the files were refused. Type the correct password here:",pwGo:"Check password and send",pwBad:"This study password is wrong. Ask the researcher for the correct one.",pwNet:"Could not check the password. Connect your VPN and tap Continue again.",pwCheck:"Checking password",refused:"The server refused a file. Send the researcher a screenshot.",
+ bike:"Your bike",bikes:{"":"Choose",escooter:"Electric scooter (no pedals)",ebicycle:"Electric bicycle (pedals)",bicycle:"Normal bicycle",exercise:"Exercise bike"},hb:"Handlebar height in cm (optional)",hbHint:"From the ground to the hand grip",rh:"Your height in cm (optional)",badNum:"Handlebar height must be 50 to 150 cm and your height 120 to 220 cm. You can also leave them empty.",
+ choose:"How to hold or place it this time",change:"If you cannot do this one, choose what you will really do.",again:"Do again",tapAgain:"Tap a finished recording to do it again.",back:"Back to the next recording",
+ v:{front:"Front trouser pocket",jacket:"Jacket or upper pocket",bag:"In a bag on your body",portrait:"Upright on the mount",landscape:"Sideways on the mount",flat:"Almost flat on the mount",right:"Right hand only",left:"Left hand only",both:"Both hands",right_ear:"At the right ear",left_ear:"At the left ear",speaker:"In front of your mouth (voice message)"},
  typeH:"Copy this text again and again until the time ends:"},
 zh:{title:"骑行数据采集",other:"English",
  consentH:"开始之前",
- consent:["您将坐在停好的电动自行车或健身车上,用五种方式放置或手持手机。","本页面只记录手机的移动和转动,不记录声音、摄像头、位置或您输入的文字。","文件以您的编号命名,例如 P01。请不要输入真实姓名。","文件会发送到研究者的私人 Google 云端硬盘。","您可以随时停止。如需删除数据,请把编号告诉研究者。"],
+ consent:["您将坐在停好的电动自行车或健身车上,用五种方式放置或手持手机。","本页面只记录手机的移动和转动,不记录声音、摄像头、位置或您输入的文字。","您还需要提供手机型号、车的类型,以及可选的车把高度和身高。","文件以您的编号命名,例如 P01。请不要输入真实姓名。","文件会发送到研究者的私人 Google 云端硬盘。","您可以随时停止。如需删除数据,请把编号告诉研究者。"],
  contact:"研究者",agree:"我已年满 18 岁,已阅读以上内容,并同意参加。",parked:"我的车已停好。录制期间我不会骑行。",
  pid:"您的编号",pidHint:"例如 P01",code:"研究密码",model:"手机型号",modelHint:"例如 iPhone 14 或 小米 13",
  next:"继续",badPid:"请使用类似 P01 的编号。",needAll:"请填写所有内容并勾选两个方框。",
@@ -99,8 +110,14 @@ zh:{title:"骑行数据采集",other:"English",
  abortHidden:"因为离开了页面或屏幕关闭,录制已停止。请重新录制。",cancelled:"录制已取消。",
  qBad:"这次录制有问题",qHz:"传感器速度太慢。请关闭省电模式后重试。",qGap:"有部分数据缺失。请关闭其他应用后重试。",redo:"重新录制",keep:"仍然保留",
  noLock:"手机屏幕可能会自动关闭。开始前请把自动锁屏时间设为至少 5 分钟。",
- names:{pocket:"放在口袋",mount:"固定在车把",read:"手持阅读",type:"手持打字",call:"放在耳边",test:"测试"},
- how:{pocket:"点击开始,然后把手机放进裤子前口袋。坐在停好的车上,双手放在车把上。",mount:"把手机固定在车把支架上。点击开始,双手放在车把上,像转向一样轻轻转动。",read:"一只手拿手机,另一只手放在车把上。阅读屏幕上的文字并向下滑动。",type:"拿着手机,把屏幕上的文字抄写到输入框里。您输入的内容不会被保存。",call:"不要拨打真实电话。点击开始,把手机放在耳边,像打电话一样说话。",test:"拿着手机,轻轻移动 30 秒。"},
+ names:{pocket:"放在口袋",mount:"固定在车把",read:"手持阅读",type:"手持打字",call:"通话或语音",test:"测试"},
+ how:{pocket:"点击开始,然后把手机放到下面选择的位置。坐在停好的车上,双手放在车把上。",mount:"车必须停好。按下面选择的方式把手机固定在车把支架上。点击开始,双手放在车把上,像转向一样轻轻转动。",read:"按下面选择的方式拿手机,空着的手放在车把上。阅读屏幕上的文字并向下滑动。",type:"按下面选择的方式拿手机,把屏幕上的文字抄写到输入框里。您输入的内容不会被保存。",call:"不要拨打真实电话。点击开始,按下面选择的方式拿手机,像真实通话或发语音一样,说一会儿,听一会儿。",test:"拿着手机,轻轻移动 30 秒。"},
+ stGood:"所有文件都已保存到 Google 云端硬盘",stGoodN:n=>"已收到并保存 "+n+" 个文件,没有等待发送的文件。",
+ stBad:n=>"还有 "+n+" 个文件没有发送",stBadP:"文件安全地保存在这部手机里。请不要清除浏览器数据。",last:"最近保存到云端硬盘",
+ pwWrong:"研究密码不正确,所以文件被拒绝。请在这里输入正确的密码:",pwGo:"检查密码并发送",pwBad:"研究密码不正确,请向研究者索取正确的密码。",pwNet:"无法检查密码。请连接 VPN,然后再次点击“继续”。",pwCheck:"正在检查密码",refused:"服务器拒绝了一个文件。请把截图发给研究者。",
+ bike:"您的车",bikes:{"":"请选择",escooter:"电动车(无脚踏)",ebicycle:"电动自行车(有脚踏)",bicycle:"普通自行车",exercise:"健身车"},hb:"车把高度,厘米(可不填)",hbHint:"从地面到握把",rh:"您的身高,厘米(可不填)",badNum:"车把高度应为 50 到 150 厘米,身高应为 120 到 220 厘米。也可以不填。",
+ choose:"这一次怎样拿或放手机",change:"如果做不到,请选择您实际的方式。",again:"重新录制",tapAgain:"点击已完成的录制可以重新录制。",back:"返回下一项录制",
+ v:{front:"裤子前口袋",jacket:"外套或上衣口袋",bag:"身上的包里",portrait:"竖着固定在支架上",landscape:"横着固定在支架上",flat:"几乎平放在支架上",right:"只用右手",left:"只用左手",both:"双手",right_ear:"放在右耳",left_ear:"放在左耳",speaker:"放在嘴前(发语音)"},
  typeH:"请反复抄写下面的文字,直到时间结束:"}
 };
 const READ = {
@@ -118,7 +135,8 @@ const saveS = () => { try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(
 const t = () => T[S.lang];
 const ua = navigator.userAgent;
 const PLATFORM = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints>1) ? "iphone" : /Android/.test(ua) ? "android" : "other";
-let cal = null, msg = "", sending = false, busy = false, view = "setup", pendingBad = null, recs = [];
+let cal = null, msg = "", sending = false, busy = false, view = "setup", pendingBad = null, recs = [], upErr = null, redo = null, pick = null;
+const norm = c => String(c||"").replace(/[\u2010-\u2015\u2212\uFF0D]/g,"-").replace(/\s/g,"").toLowerCase();
 
 function shuffle(a){ a=a.slice(); for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];} return a; }
 const uid = () => Date.now().toString(36)+"-"+Array.from(crypto.getRandomValues(new Uint8Array(6)),b=>b.toString(16).padStart(2,"0")).join("");
@@ -131,7 +149,8 @@ async function idb(mode,fn){ const d=await db(); return new Promise((ok,no)=>{ c
 const putRec = r => idb("readwrite",s=>s.put(r));
 const loadRecs = async () => { recs = (await idb("readonly",s=>s.getAll())) || []; };
 const mine = () => recs.filter(r=>r.pid===S.pid && r.platform===PLATFORM);
-const has = (a,n) => mine().find(r=>r.activity===a && r.round===n);
+const has = (a,n) => mine().filter(r=>r.activity===a && r.round===n).pop();
+const waiting = () => recs.filter(r=>!r.sent&&r.data);
 
 /* ---------- zip writer ---------- */
 const CRC = (()=>{const c=new Uint32Array(256);for(let n=0;n<256;n++){let k=n;for(let i=0;i<8;i++)k=k&1?0xEDB88320^(k>>>1):k>>>1;c[n]=k>>>0;}return c;})();
@@ -190,7 +209,7 @@ function lockOff(){ try{ lock&&lock.release(); }catch(e){} lock=null; }
 
 /* ---------- one recording ---------- */
 let abort=null;
-async function record(activity,round){
+async function record(activity,round,posture,asked){
   if(busy) return; busy=true; msg=""; audioOn(); lockOn();
   const secs = activity==="test"?30:CONFIG.SECONDS, box=$("rec"), body=$("recBody"), clock=$("clock"); let why=null;
   abort = w => { why = why||w; };
@@ -210,11 +229,11 @@ async function record(activity,round){
   box.className=""; body.innerHTML=""; lockOff(); abort=null; busy=false;
   if(why){ msg = why==="hidden"?t().abortHidden:t().cancelled; return render(); }
   beep(3);
-  const rows=cap.m.filter(r=>r[1]!=null), rec=await build(activity,round,rows,cap.o,t0,t1,secs);
+  const rows=cap.m.filter(r=>r[1]!=null), rec=await build(activity,round,rows,cap.o,t0,t1,secs,posture||"",asked||"");
   if(rec.problem){ pendingBad=rec; view="bad"; return render(); }
   await keep(rec);
 }
-async function build(activity,round,m,o,t0,t1,secs){
+async function build(activity,round,m,o,t0,t1,secs,posture,asked){
   const k=cal.flip?-1:1, D=Math.PI/180, base=performance.timeOrigin||(Date.now()-performance.now());
   const f=(v,d)=>v==null||!isFinite(v)?"":(+v).toFixed(d);
   const head=ts=>Math.round((base+ts)*1000)+"000,"+((ts-t0)/1000).toFixed(4)+",";
@@ -223,7 +242,7 @@ async function build(activity,round,m,o,t0,t1,secs){
   const hz=m.length>1?(m.length-1)/((m[m.length-1][0]-m[0][0])/1000):0;
   const problem = hz<40?"qHz":gap>500?"qGap":null;
   const id=uid(), name=[S.pid,PLATFORM,activity,round].join("_")+".zip";
-  const meta={recording_id:id,file_name:name,participant:S.pid,platform:PLATFORM,phone_model:S.model,activity,round,planned_seconds:secs,sample_rate_hz:hz.toFixed(2),longest_gap_ms:gap.toFixed(0),samples:m.length,quality:problem||"ok",acceleration_sign_flipped:cal.flip,calibration_z:cal.z.toFixed(3),units_acceleration:"m/s^2",units_gyroscope:"rad/s",units_orientation:"degrees",start_utc:new Date(base+t0).toISOString(),timezone_offset_minutes:-new Date().getTimezoneOffset(),screen_language:S.lang,collector_version:"1.0",user_agent:ua};
+  const meta={recording_id:id,file_name:name,participant:S.pid,platform:PLATFORM,phone_model:S.model,activity,round,posture,posture_asked:asked,bike_state:"parked",bike_type:S.bike||"",handlebar_height_cm:S.hb||"",rider_height_cm:S.rh||"",planned_seconds:secs,sample_rate_hz:hz.toFixed(2),longest_gap_ms:gap.toFixed(0),samples:m.length,quality:problem||"ok",acceleration_sign_flipped:cal.flip,calibration_z:cal.z.toFixed(3),units_acceleration:"m/s^2",units_gyroscope:"rad/s",units_orientation:"degrees",start_utc:new Date(base+t0).toISOString(),timezone_offset_minutes:-new Date().getTimezoneOffset(),screen_language:S.lang,collector_version:"2.0",user_agent:ua};
   const q=v=>'"'+String(v).replace(/"/g,'""')+'"';
   const H="time,seconds_elapsed,";
   const data=await zip([
@@ -233,71 +252,101 @@ async function build(activity,round,m,o,t0,t1,secs){
     ["Orientation.csv",csv(H+"alpha,beta,gamma",o.filter(r=>r[2]!=null).map(r=>head(r[0])+[f(r[1],4),f(r[2],4),f(r[3],4)].join(",")))],
     ["Metadata.csv",csv("key,value",Object.entries(meta).map(([a,b])=>a+","+q(b)))]
   ]);
-  return {id,name,pid:S.pid,platform:PLATFORM,activity,round,data,size:data.byteLength,sent:false,problem};
+  return {id,name,pid:S.pid,platform:PLATFORM,activity,round,posture,asked,data,size:data.byteLength,sent:false,problem};
 }
 async function keep(rec){
   try{ await putRec(rec); await loadRecs(); }catch(e){ recs.push(rec); }
-  pendingBad=null; view="home"; render(); flush();
+  pendingBad=null; redo=null; pick=null; view="home"; render(); flush();
 }
 
 /* ---------- upload ---------- */
 const urlSet = () => /^https:\/\/.+/.test(CONFIG.UPLOAD_URL);
 function b64(buf){ const u=new Uint8Array(buf); let s=""; for(let i=0;i<u.length;i+=32768) s+=String.fromCharCode.apply(null,u.subarray(i,i+32768)); return btoa(s); }
+async function post(o,ms){
+  const c=new AbortController(), tm=setTimeout(()=>c.abort(),ms);
+  try{ const a=await fetch(CONFIG.UPLOAD_URL,{method:"POST",body:JSON.stringify(o),signal:c.signal}); return await a.json(); }catch(e){ return null; }finally{ clearTimeout(tm); }
+}
+const sync = () => { if(busy) return; renderStat(); if(view==="home") render(); };
 async function flush(){
-  if(sending||busy||!urlSet()) return;
-  const q=recs.filter(r=>!r.sent&&r.data); if(!q.length) return;
-  sending=true; msg=""; render();
+  if(sending||busy||!urlSet()||!S.code) return;
+  const q=waiting(); if(!q.length) return;
+  sending=true; upErr=null; sync();
   for(const r of q){
     if(busy) break; // never upload during a recording
-    const c=new AbortController(), tm=setTimeout(()=>c.abort(),90000); let j=null;
-    try{ const a=await fetch(CONFIG.UPLOAD_URL,{method:"POST",body:JSON.stringify({code:S.code,id:r.id,name:r.name,size:r.size,data:b64(r.data)}),signal:c.signal}); j=await a.json(); }catch(e){}
-    clearTimeout(tm);
-    if(j&&j.ok&&j.size===r.size){ r.sent=true; r.data=null; try{ await putRec(r); }catch(e){} if(!busy) render(); }
-    else { msg = j&&j.error==="code"?t().badCode:t().upFail; break; }
+    const j=await post({code:norm(S.code),id:r.id,name:r.name,size:r.size,data:b64(r.data)},90000);
+    if(j&&j.ok&&j.size===r.size){ r.sent=true; r.data=null; r.savedAs=j.name; r.savedAt=Date.now(); try{ await putRec(r); }catch(e){} sync(); }
+    else if(j&&j.error==="code"){ upErr="code"; break; }
+    else if(j&&j.error&&j.error!=="server"){ upErr="refused"; }
+    else { upErr="net"; break; }
   }
-  sending=false; if(!busy) render();
+  sending=false; sync();
 }
 async function savePhone(){
-  const files=recs.filter(r=>!r.sent&&r.data).map(r=>new File([r.data],r.name,{type:"application/zip"}));
+  const files=waiting().map(r=>new File([r.data],r.name,{type:"application/zip"}));
   if(navigator.canShare&&navigator.canShare({files})){ try{ await navigator.share({files}); }catch(e){} return; }
   for(const f of files){ const a=document.createElement("a"); a.href=URL.createObjectURL(f); a.download=f.name; a.click(); await wait(400); }
 }
 
 /* ---------- screens ---------- */
+function renderStat(){
+  const L=t(), B=$("stat"), n=waiting().length, ok=recs.filter(r=>r.sent), last=ok.filter(r=>r.savedAt).sort((a,b)=>b.savedAt-a.savedAt)[0];
+  if(!n){ B.innerHTML = ok.length&&view!=="setup" ? '<div class="card good"><h2 style="font-size:19px" class="ok">✓ '+L.stGood+'</h2><p style="margin:0">'+L.stGoodN(ok.length)+'</p>'+(last?'<p class="mute" style="margin:6px 0 0">'+L.last+": "+esc(last.savedAs)+", "+new Date(last.savedAt).toLocaleTimeString()+'</p>':"")+'</div>' : ""; return; }
+  if(document.activeElement&&document.activeElement.id==="pw") return; // do not wipe the box while typing
+  let h='<div class="card bad"><h2 style="font-size:19px">'+(sending?L.sending+"… ":"")+L.stBad(n)+'</h2><p>'+(urlSet()?L.stBadP:L.noUrl)+'</p>';
+  if(upErr==="code") h+='<label for="pw">'+L.pwWrong+'</label><input type="text" id="pw" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false">';
+  else if(upErr) h+='<p><b>'+(upErr==="net"?L.upFail:L.refused)+'</b></p>';
+  if(urlSet()) h+='<button class="go" id="sn" style="margin-top:12px"'+(sending?" disabled":"")+'>'+(sending?L.sending:upErr==="code"?L.pwGo:L.sendNow)+'</button>';
+  B.innerHTML=h+'<button id="sv">'+L.save+'</button></div>';
+  if($("sn")) $("sn").onclick=()=>{ const w=$("pw"); if(w){ if(!norm(w.value)){ w.focus(); return; } S.code=norm(w.value); saveS(); w.blur(); } flush(); };
+  $("sv").onclick=savePhone;
+}
 function nextTask(){ for(let n=1;n<=ROUNDS;n++) for(const a of S.order[n-1]) if(!has(a,n)) return [a,n]; return null; }
 function render(){
   if($("rec").className) return;
-  const L=t(), A=$("app"); document.documentElement.lang=S.lang==="zh"?"zh-CN":"en"; document.title=L.title; $("title").textContent=L.title; $("lang").textContent=L.other;
+  renderStat(); const L=t(), A=$("app"); document.documentElement.lang=S.lang==="zh"?"zh-CN":"en"; document.title=L.title; $("title").textContent=L.title; $("lang").textContent=L.other;
   const W=msg?'<div class="warn" role="alert">'+esc(msg)+'</div>':"";
   if(view==="setup"){
     A.innerHTML='<div class="card"><h2>'+L.consentH+'</h2><ul>'+L.consent.map(x=>"<li>"+x+"</li>").join("")+'</ul><p class="mute">'+L.contact+": "+esc(CONFIG.CONTACT)+'</p><label class="check"><input type="checkbox" id="c1"><span>'+L.agree+'</span></label><label class="check"><input type="checkbox" id="c2"><span>'+L.parked+'</span></label></div>'
-     +'<div class="card"><label for="pid">'+L.pid+'</label><input type="text" id="pid" autocapitalize="characters" autocomplete="off" placeholder="'+L.pidHint+'" value="'+esc(S.pid||"")+'"><label for="code">'+L.code+'</label><input type="text" id="code" autocapitalize="off" autocomplete="off" value="'+esc(S.code||"")+'"><label for="model">'+L.model+'</label><input type="text" id="model" autocomplete="off" placeholder="'+L.modelHint+'" value="'+esc(S.model||"")+'">'+W+'<button class="go" id="next" style="margin-top:16px">'+L.next+'</button></div>';
-    $("next").onclick=()=>{
-      const pid=$("pid").value.trim().toUpperCase(), code=$("code").value.trim(), model=$("model").value.trim().slice(0,60);
-      if(!code||!model||!$("c1").checked||!$("c2").checked) msg=L.needAll; else if(!/^P\d{2,3}$/.test(pid)) msg=L.badPid; else msg="";
-      if(S.pid!==pid||!S.order) S.order=Array.from({length:ROUNDS},()=>shuffle(ACT));
-      S.pid=pid;S.code=code;S.model=model; saveS();
-      if(msg){ const a=$("c1").checked,b=$("c2").checked; render(); $("c1").checked=a;$("c2").checked=b; } else { view="cal"; render(); scrollTo(0,0); }
+     +'<div class="card"><label for="pid">'+L.pid+'</label><input type="text" id="pid" autocapitalize="characters" autocomplete="off" placeholder="'+L.pidHint+'" value="'+esc(S.pid||"")+'"><label for="code">'+L.code+'</label><input type="text" id="code" autocapitalize="off" autocomplete="off" value="'+esc(S.code||"")+'"><label for="model">'+L.model+'</label><input type="text" id="model" autocomplete="off" placeholder="'+L.modelHint+'" value="'+esc(S.model||"")+'"><label for="bike">'+L.bike+'</label><select id="bike">'+Object.entries(L.bikes).map(([k,v])=>'<option value="'+k+'"'+(S.bike===k?" selected":"")+'>'+v+'</option>').join("")+'</select><label for="hb">'+L.hb+'</label><input type="number" id="hb" inputmode="numeric" placeholder="'+L.hbHint+'" value="'+esc(S.hb||"")+'"><label for="rh">'+L.rh+'</label><input type="number" id="rh" inputmode="numeric" value="'+esc(S.rh||"")+'">'+W+'<button class="go" id="next" style="margin-top:16px">'+L.next+'</button></div>';
+    $("next").onclick=async()=>{
+      const pid=$("pid").value.trim().toUpperCase(), code=norm($("code").value), model=$("model").value.trim().slice(0,60), bike=$("bike").value, hb=$("hb").value.trim(), rh=$("rh").value.trim(), c1=$("c1").checked, c2=$("c2").checked;
+      const show=m=>{ msg=m; render(); $("c1").checked=c1; $("c2").checked=c2; const w=document.querySelector("#app [role=alert]"); w&&w.scrollIntoView({block:"center"}); };
+      if(S.pid!==pid||!S.order){ S.order=Array.from({length:ROUNDS},()=>shuffle(ACT)); S.vars=null; }
+      Object.assign(S,{pid,code,model,bike,hb,rh}); saveS();
+      if(!code||!model||!bike||!c1||!c2) return show(L.needAll);
+      if(!/^P\d{2,3}$/.test(pid)) return show(L.badPid);
+      if((hb&&!(+hb>=50&&+hb<=150))||(rh&&!(+rh>=120&&+rh<=220))) return show(L.badNum);
+      if(urlSet()){
+        $("next").disabled=true; $("next").textContent=L.pwCheck;
+        const j=await post({code,check:true},25000);
+        if(j&&j.error==="code") return show(L.pwBad);
+        if(!j||!j.ok) return show(L.pwNet);
+      }
+      upErr=null; msg=""; view="cal"; render(); scrollTo(0,0); flush();
     };
   } else if(view==="cal"){
     A.innerHTML='<div class="card"><h2>'+L.calH+'</h2><ul>'+L.cal.map(x=>"<li>"+x+"</li>").join("")+'</ul>'+W+(("wakeLock" in navigator)?"":'<div class="warn">'+L.noLock+'</div>')+'<button class="go" id="cg"'+(busy?" disabled":"")+'>'+L.calGo+'</button></div>';
     $("cg").onclick=calibrate;
   } else if(view==="bad"){
     A.innerHTML='<div class="card"><h2>'+L.qBad+'</h2><p>'+L[pendingBad.problem]+'</p><button class="go" id="rd">'+L.redo+'</button><button id="kp">'+L.keep+'</button></div>';
-    $("rd").onclick=()=>{ const r=pendingBad; pendingBad=null; view="home"; record(r.activity,r.round); }; $("kp").onclick=()=>keep(pendingBad);
+    $("rd").onclick=()=>{ const r=pendingBad; pendingBad=null; view="home"; record(r.activity,r.round,r.posture,r.asked); }; $("kp").onclick=()=>keep(pendingBad);
   } else {
-    const n=nextTask(), cnt=ACT.reduce((a,x)=>a+[1,2,3].filter(i=>has(x,i)).length,0), un=recs.filter(r=>!r.sent&&r.data).length;
+    if(!S.vars){ S.vars={}; for(const a of ACT) S.vars[a]=shuffle(VAR[a]); saveS(); }
+    const n=redo||nextTask(), cnt=ACT.reduce((a,x)=>a+[1,2,3].filter(i=>has(x,i)).length,0), ask=n&&S.vars[n[0]][n[1]-1], key=n&&n.join();
+    if(n&&(!pick||pick.key!==key)) pick={key,v:ask};
     let h='<div class="card"><p class="mute">'+esc(S.pid)+" · "+PLATFORM+" · "+L.speed+" "+cal.hz.toFixed(0)+' Hz</p>';
-    if(n) h+='<p class="mute" style="margin:0">'+L.nextUp+" · "+L.round+" "+n[1]+'</p><h2>'+L.names[n[0]]+'</h2><p>'+L.how[n[0]]+'</p>'+W+'<button class="go" id="st">'+L.start+'</button>'+(cnt===0&&!has("test",1)?'<button id="ts">'+L.test+'</button>':"");
-    else h+='<h2>'+L.allDone+'</h2>'+W+(un?"":"<p>"+L.allSent+"</p>");
-    h+='</div>';
-    if(un) h+='<div class="card"><p>'+(urlSet()?L.dontClose:L.noUrl)+'</p>'+(urlSet()?'<button class="go" id="sn"'+(sending?" disabled":"")+'>'+(sending?L.sending:L.sendNow)+" ("+un+')</button>':"")+'<button id="sv">'+L.save+'</button></div>';
-    h+='<div class="card"><h2 style="font-size:19px">'+L.home+'</h2><p class="mute" style="margin:0">'+cnt+" / 15 "+L.done+'</p><div class="bar"><i style="width:'+(cnt/15*100)+'%"></i></div><table><tr><th></th><th>1</th><th>2</th><th>3</th></tr>'
-      +ACT.map(a=>"<tr><td>"+L.names[a]+"</td>"+[1,2,3].map(i=>{const r=has(a,i);return "<td>"+(r?(r.sent?'<span class="ok" title="'+L.sent+'">✓</span>':'<span title="'+L.wait+'">●</span>'):"–")+"</td>";}).join("")+"</tr>").join("")
-      +'</table><p class="mute" style="margin:10px 0">✓ '+L.sent+" &nbsp; ● "+L.wait+'</p><button class="small" id="dt">'+L.details+'</button></div>';
+    if(n) h+='<p class="mute" style="margin:0">'+(redo?L.again:L.nextUp)+" · "+L.round+" "+n[1]+'</p><h2>'+L.names[n[0]]+'</h2><p>'+L.how[n[0]]+'</p><fieldset style="border:0;padding:0;margin:0 0 14px"><legend style="font-weight:600;padding:0">'+L.choose+'</legend>'
+      +VAR[n[0]].map(v=>'<label class="opt"><input type="radio" name="v" value="'+v+'"'+(pick.v===v?" checked":"")+'><span>'+L.v[v]+'</span></label>').join("")+'<p class="mute" style="margin:0">'+L.change+'</p></fieldset>'+W+'<button class="go" id="st">'+L.start+'</button>'+(redo?'<button id="bk">'+L.back+'</button>':cnt===0&&!has("test",1)?'<button id="ts">'+L.test+'</button>':"");
+    else h+='<h2>'+L.allDone+'</h2>'+W;
+    h+='</div><div class="card"><h2 style="font-size:19px">'+L.home+'</h2><p class="mute" style="margin:0">'+cnt+" / 15 "+L.done+'</p><div class="bar"><i style="width:'+(cnt/15*100)+'%"></i></div><table><tr><th></th><th>1</th><th>2</th><th>3</th></tr>'
+      +ACT.map(a=>"<tr><td>"+L.names[a]+"</td>"+[1,2,3].map(i=>{const r=has(a,i);return "<td>"+(r?'<button data-a="'+a+'" data-i="'+i+'" aria-label="'+L.again+": "+L.names[a]+" "+i+", "+(r.sent?L.sent:L.wait)+'">'+(r.sent?'<span class="ok">✓</span>':"●")+"</button>":"–")+"</td>";}).join("")+"</tr>").join("")
+      +'</table><p class="mute" style="margin:10px 0">✓ '+L.sent+" &nbsp; ● "+L.wait+"<br>"+L.tapAgain+'</p><button class="small" id="dt">'+L.details+'</button></div>';
     A.innerHTML=h;
-    if($("st")) $("st").onclick=()=>record(n[0],n[1]); if($("ts")) $("ts").onclick=()=>record("test",1);
-    if($("sn")) $("sn").onclick=flush; if($("sv")) $("sv").onclick=savePhone; $("dt").onclick=()=>{ view="setup"; msg=""; render(); };
+    for(const x of A.querySelectorAll("input[name=v]")) x.onchange=()=>{ pick.v=x.value; };
+    for(const x of A.querySelectorAll("td button")) x.onclick=()=>{ redo=[x.dataset.a,+x.dataset.i]; msg=""; render(); scrollTo(0,0); };
+    if($("st")) $("st").onclick=()=>record(n[0],n[1],pick.v,ask); if($("ts")) $("ts").onclick=()=>record("test",1);
+    if($("bk")) $("bk").onclick=()=>{ redo=null; msg=""; render(); };
+    $("dt").onclick=()=>{ view="setup"; msg=""; render(); };
   }
 }
 $("lang").onclick=()=>{ if(busy) return; S.lang=S.lang==="zh"?"en":"zh"; msg=""; saveS(); render(); };
@@ -306,7 +355,9 @@ $("cancel").addEventListener("pointerdown",hs); for(const e of ["pointerup","poi
 $("cancel").addEventListener("contextmenu",e=>e.preventDefault());
 document.addEventListener("visibilitychange",()=>{ if(document.hidden&&abort) abort("hidden"); });
 addEventListener("beforeunload",e=>{ if(busy||recs.some(r=>!r.sent&&r.data)) e.preventDefault(); });
-render(); loadRecs().then(render).catch(()=>{});
+render(); loadRecs().then(()=>{ renderStat(); flush(); }).catch(()=>{});
+addEventListener("online",()=>flush());
+setInterval(()=>{ if(upErr!=="code"&&upErr!=="refused"&&!document.hidden) flush(); },30000);
 try{ navigator.storage&&navigator.storage.persist&&navigator.storage.persist(); }catch(e){}
 </script>
 </body>
