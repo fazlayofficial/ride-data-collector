@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Ride Data Collector</title>
+<script>
+/* ====== EDIT THESE THREE LINES ====== */
+const CONFIG = {
+  UPLOAD_URL: "https://script.google.com/macros/s/AKfycbz0xARTbUel6PfHQfGMUZyH_ntUV6HNezWw0Uym0e4tFA2UCwPN-OsDPCj6Gll0bm3VJg/exec",   // ends with /exec
+  CONTACT: "Fazlay Rabby, fazlay.rabby.official@gmail.com",
+  SECONDS: 120                                      // length of each recording
+};
+/* ==================================== */
+</script>
+<style>
+:root{--bg:#f4f6f5;--card:#fff;--ink:#16211d;--mute:#5a6a64;--line:#d6dedb;--go:#0b6b50;--goink:#fff;--warn:#9a3412;--warnbg:#fff1e8;--ok:#0b6b50}
+@media (prefers-color-scheme:dark){:root{--bg:#101614;--card:#19211e;--ink:#e9efec;--mute:#9fb0a9;--line:#2f3b36;--go:#3fbf95;--goink:#06231a;--warn:#ffb48a;--warnbg:#3a2114;--ok:#5fd3ad}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,-apple-system,"PingFang SC","Noto Sans SC",sans-serif}
+main{max-width:560px;margin:0 auto;padding:16px 16px calc(32px + env(safe-area-inset-bottom))}
+header{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+h1{font-size:20px;margin:0}h2{font-size:24px;line-height:1.25;margin:0 0 8px}
+p{margin:0 0 12px}.mute{color:var(--mute);font-size:15px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:14px}
+button{font:inherit;font-weight:600;min-height:50px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:10px 16px;width:100%;cursor:pointer}
+button.go{background:var(--go);color:var(--goink);border-color:var(--go)}
+button.small{width:auto;min-height:44px;padding:6px 14px;font-size:15px}
+button:disabled{opacity:.5}button+button{margin-top:10px}
+label{display:block;font-weight:600;margin:12px 0 4px}
+input[type=text]{font:inherit;width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.check{display:flex;gap:10px;align-items:flex-start;font-weight:400}.check input{width:24px;height:24px;flex:none;margin:1px 0 0}
+.warn{background:var(--warnbg);color:var(--warn);border-radius:10px;padding:12px;margin:12px 0}
+.bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin:8px 0 14px}.bar i{display:block;height:100%;background:var(--go)}
+table{width:100%;border-collapse:collapse;font-size:15px}td,th{padding:8px 4px;border-top:1px solid var(--line);text-align:left}th{border:0;color:var(--mute);font-weight:600}
+td:not(:first-child),th:not(:first-child){text-align:center;width:52px}.ok{color:var(--ok);font-weight:700}
+ul{padding-left:20px;margin:0 0 12px}li{margin-bottom:6px}
+#rec{position:fixed;inset:0;background:#000;color:#fff;display:none;flex-direction:column;z-index:9;touch-action:none;user-select:none;-webkit-user-select:none}
+#rec.on{display:flex}#rec.open{touch-action:auto;background:var(--bg);color:var(--ink)}
+#recTop{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:calc(10px + env(safe-area-inset-top)) 16px 10px}
+#clock{font-size:24px;font-weight:700;font-variant-numeric:tabular-nums}
+#recBody{flex:1;overflow:auto;padding:16px;-webkit-overflow-scrolling:touch}
+#rec:not(.open) #recBody{display:flex;align-items:center;justify-content:center;text-align:center;font-size:22px}
+#rec textarea{width:100%;height:150px;font:18px/1.4 system-ui;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);user-select:text;-webkit-user-select:text}
+.big{font-size:88px;font-weight:700;line-height:1}
+#cancel{width:auto;font-size:14px;min-height:44px;background:transparent;color:inherit;border-color:currentColor;opacity:.8;margin:0}
+</style>
+</head>
+<body>
+<main>
+  <header><h1 id="title"></h1><button class="small" id="lang"></button></header>
+  <div id="app" aria-live="polite"></div>
+</main>
+<div id="rec"><div id="recTop"><span id="clock"></span><button id="cancel"></button></div><div id="recBody"></div></div>
+
+<script>
+"use strict";
+const ACT = ["pocket","mount","read","type","call"], ROUNDS = 3;
+const T = {
+en:{title:"Ride Data Collector",other:"中文",
+ consentH:"Before you start",
+ consent:["You will sit on a PARKED e-bike or an exercise bike and hold your phone in five ways.","The page records movement and rotation of the phone. It does not record sound, camera, location, or what you type.","Files are named with your code, such as P01. Do not enter your real name.","Files are sent to the researcher's private Google Drive.","You can stop at any time. To remove your data, give the researcher your code."],
+ contact:"Researcher",agree:"I am 18 or older, I have read this, and I agree to take part.",parked:"My bike is parked. I will not ride during any recording.",
+ pid:"Your participant code",pidHint:"For example P01",code:"Study password",model:"Phone model",modelHint:"For example iPhone 14 or Xiaomi 13",
+ next:"Continue",badPid:"Use a code like P01.",needAll:"Please fill in every box and tick both boxes.",
+ calH:"Check your phone",cal:["Turn off battery saver (Low Power Mode).","Put the phone FLAT on a table with the screen facing UP.","Tap the button, then do not touch the phone for 4 seconds."],
+ calGo:"Start check",calWait:"Checking. Do not touch the phone.",denied:"Motion access was refused. On iPhone, close this page, open it again and tap Allow.",
+ noSensor:"No motion data arrived. Open this page in Safari (iPhone) or Chrome (Android), not inside WeChat.",noGyro:"This phone gives no rotation data to the browser, so it cannot be used.",
+ notFlat:"The phone was not flat or it moved. Try again.",speed:"Sensor speed",
+ home:"Recordings",done:"finished",nextUp:"Next recording",start:"Start this recording",test:"Make a 30-second test first",round:"Round",
+ sent:"sent",wait:"waiting to send",sendNow:"Send waiting files",sending:"Sending",save:"Save waiting files to this phone",allDone:"All 15 recordings are finished. Thank you.",allSent:"Everything has been sent. You can close this page.",
+ dontClose:"Some files are still on this phone. Connect your VPN and send them before you close this page.",
+ noUrl:"Upload is not set up yet. Files stay on this phone. You can save them with the button below.",
+ upFail:"Could not send. Check your VPN and try again.",badCode:"The study password is wrong. Tap Change details.",details:"Change details",
+ ready:"Get ready",hold:"Hold to cancel",doneT:"Recording finished",
+ abortHidden:"The recording stopped because you left the page or the screen turned off. Please do it again.",cancelled:"Recording cancelled.",
+ qBad:"This recording has a problem",qHz:"The sensor was too slow. Turn off battery saver and try again.",qGap:"Some data is missing. Close other apps and try again.",redo:"Do it again",keep:"Keep it anyway",
+ noLock:"Your phone may turn its screen off. Set screen auto-lock to at least 5 minutes before you start.",
+ names:{pocket:"In pocket",mount:"On the handlebar",read:"In hand, reading",type:"In hand, typing",call:"At your ear",test:"Test"},
+ how:{pocket:"Tap start, then put the phone in your front trouser pocket. Sit on the parked bike with both hands on the handlebar.",mount:"Fix the phone in the handlebar mount. Tap start, then put both hands on the handlebar and move it gently as if steering.",read:"Hold the phone in one hand and keep the other hand on the handlebar. Read the text on the screen and scroll.",type:"Hold the phone and copy the text on the screen into the box. Your typing is not saved.",call:"Do not make a real call. Tap start, hold the phone at your ear and talk as if you are on a call.",test:"Hold the phone and move it gently for 30 seconds."},
+ typeH:"Copy this text again and again until the time ends:"},
+zh:{title:"骑行数据采集",other:"English",
+ consentH:"开始之前",
+ consent:["您将坐在停好的电动自行车或健身车上,用五种方式放置或手持手机。","本页面只记录手机的移动和转动,不记录声音、摄像头、位置或您输入的文字。","文件以您的编号命名,例如 P01。请不要输入真实姓名。","文件会发送到研究者的私人 Google 云端硬盘。","您可以随时停止。如需删除数据,请把编号告诉研究者。"],
+ contact:"研究者",agree:"我已年满 18 岁,已阅读以上内容,并同意参加。",parked:"我的车已停好。录制期间我不会骑行。",
+ pid:"您的编号",pidHint:"例如 P01",code:"研究密码",model:"手机型号",modelHint:"例如 iPhone 14 或 小米 13",
+ next:"继续",badPid:"请使用类似 P01 的编号。",needAll:"请填写所有内容并勾选两个方框。",
+ calH:"检查手机",cal:["请关闭省电模式(低电量模式)。","把手机平放在桌上,屏幕朝上。","点击按钮后,4 秒内不要碰手机。"],
+ calGo:"开始检查",calWait:"正在检查,请不要碰手机。",denied:"没有获得运动传感器权限。iPhone 用户请关闭本页面,重新打开并点击“允许”。",
+ noSensor:"没有收到运动数据。请用 Safari(iPhone)或 Chrome(安卓)打开,不要在微信里打开。",noGyro:"这部手机的浏览器不提供转动数据,无法使用。",
+ notFlat:"手机没有放平或被移动了,请再试一次。",speed:"传感器速度",
+ home:"录制列表",done:"已完成",nextUp:"下一项录制",start:"开始这项录制",test:"先做一次 30 秒测试",round:"第几轮",
+ sent:"已发送",wait:"等待发送",sendNow:"发送等待中的文件",sending:"正在发送",save:"把等待中的文件保存到手机",allDone:"15 项录制已全部完成,谢谢您。",allSent:"所有文件都已发送,可以关闭本页面。",
+ dontClose:"还有文件留在手机里。请连接 VPN 并发送后再关闭本页面。",
+ noUrl:"上传功能还没有设置。文件会留在手机里,可用下面的按钮保存。",
+ upFail:"发送失败。请检查 VPN 后重试。",badCode:"研究密码不正确,请点击“修改信息”。",details:"修改信息",
+ ready:"请准备",hold:"按住取消",doneT:"录制完成",
+ abortHidden:"因为离开了页面或屏幕关闭,录制已停止。请重新录制。",cancelled:"录制已取消。",
+ qBad:"这次录制有问题",qHz:"传感器速度太慢。请关闭省电模式后重试。",qGap:"有部分数据缺失。请关闭其他应用后重试。",redo:"重新录制",keep:"仍然保留",
+ noLock:"手机屏幕可能会自动关闭。开始前请把自动锁屏时间设为至少 5 分钟。",
+ names:{pocket:"放在口袋",mount:"固定在车把",read:"手持阅读",type:"手持打字",call:"放在耳边",test:"测试"},
+ how:{pocket:"点击开始,然后把手机放进裤子前口袋。坐在停好的车上,双手放在车把上。",mount:"把手机固定在车把支架上。点击开始,双手放在车把上,像转向一样轻轻转动。",read:"一只手拿手机,另一只手放在车把上。阅读屏幕上的文字并向下滑动。",type:"拿着手机,把屏幕上的文字抄写到输入框里。您输入的内容不会被保存。",call:"不要拨打真实电话。点击开始,把手机放在耳边,像打电话一样说话。",test:"拿着手机,轻轻移动 30 秒。"},
+ typeH:"请反复抄写下面的文字,直到时间结束:"}
+};
+const READ = {
+en:["Every morning the canal turns silver before the city wakes. A man with a green umbrella walks along the path and counts the boats. He has done this for eleven years, and he says the number is never the same twice.","Near the bridge there is a small shop that sells noodles and repairs bicycles. The owner cooks with one hand and tightens bolts with the other. Students leave their bikes at breakfast and collect them after class.","In spring the trees drop white petals on the water. They gather in the corners where the current is slow, and children try to lift them out with paper cups. Most of the petals escape.","A library stands on the north side. Its windows face the hills, so the reading room is bright until late afternoon. People come for the books, but many of them stay for the light.","When it rains, the path empties quickly. Only the ducks remain, together with one delivery cart that always seems to be in a hurry. The driver waves at the ducks, and nobody knows why.","At night the lamps make long yellow lines on the canal. The boats are tied up, the shop is closed, and the city becomes quiet again. The man with the umbrella goes home and writes down his number."],
+zh:["每天清晨,城市还没有醒来,河面就先变成了银色。一位拿着绿伞的老人沿着小路慢慢走,一边走一边数船。他已经数了十一年,他说每天的数字都不一样。","桥边有一家小店,既卖面条,也修自行车。店主一只手煮面,另一只手拧螺丝。学生们吃早饭时把车放下,下课后再来取。","春天,树上的白色花瓣落在水面上,聚在水流缓慢的角落里。孩子们用纸杯去捞,大多数花瓣还是漂走了。","河的北边有一座图书馆,窗户正对着山,阅览室到傍晚都很明亮。人们为书而来,却常常为了阳光留下。","下雨的时候,小路很快就空了,只剩下几只鸭子,还有一辆总是很着急的送货车。司机会向鸭子挥手,没有人知道为什么。","夜里,路灯在河面上拉出长长的黄色光线。船都系好了,小店也关门了,城市又安静下来。拿伞的老人回到家,写下了今天的数字。"]
+};
+const COPY = {en:"The green umbrella is by the bridge. Please bring three cups and meet me at noon.",zh:"绿色的雨伞在桥边。请带三个杯子,中午十二点和我见面。"};
+
+/* ---------- state ---------- */
+const $ = id => document.getElementById(id);
+const KEY = "ridecollector.v1";
+let S = {lang:/^zh/i.test(navigator.language||"")?"zh":"en"};
+try { S = Object.assign(S, JSON.parse(localStorage.getItem(KEY)||"{}")); } catch(e){}
+const saveS = () => { try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} };
+const t = () => T[S.lang];
+const ua = navigator.userAgent;
+const PLATFORM = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints>1) ? "iphone" : /Android/.test(ua) ? "android" : "other";
+let cal = null, msg = "", sending = false, busy = false, view = "setup", pendingBad = null, recs = [];
+
+function shuffle(a){ a=a.slice(); for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];} return a; }
+const uid = () => Date.now().toString(36)+"-"+Array.from(crypto.getRandomValues(new Uint8Array(6)),b=>b.toString(16).padStart(2,"0")).join("");
+const esc = s => String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+/* ---------- storage on the phone ---------- */
+let dbp;
+function db(){ return dbp || (dbp = new Promise((ok,no)=>{ const r=indexedDB.open("ridecollector",1); r.onupgradeneeded=()=>r.result.createObjectStore("recs",{keyPath:"id"}); r.onsuccess=()=>ok(r.result); r.onerror=()=>no(r.error); })); }
+async function idb(mode,fn){ const d=await db(); return new Promise((ok,no)=>{ const tx=d.transaction("recs",mode), q=fn(tx.objectStore("recs")); tx.oncomplete=()=>ok(q&&q.result); tx.onerror=tx.onabort=()=>no(tx.error); }); }
+const putRec = r => idb("readwrite",s=>s.put(r));
+const loadRecs = async () => { recs = (await idb("readonly",s=>s.getAll())) || []; };
+const mine = () => recs.filter(r=>r.pid===S.pid && r.platform===PLATFORM);
+const has = (a,n) => mine().find(r=>r.activity===a && r.round===n);
+
+/* ---------- zip writer ---------- */
+const CRC = (()=>{const c=new Uint32Array(256);for(let n=0;n<256;n++){let k=n;for(let i=0;i<8;i++)k=k&1?0xEDB88320^(k>>>1):k>>>1;c[n]=k>>>0;}return c;})();
+const crc32 = b => { let c=0xFFFFFFFF; for(let i=0;i<b.length;i++) c=CRC[(c^b[i])&255]^(c>>>8); return (c^0xFFFFFFFF)>>>0; };
+async function deflate(b){ try{ const s=new Blob([b]).stream().pipeThrough(new CompressionStream("deflate-raw")); return new Uint8Array(await new Response(s).arrayBuffer()); }catch(e){ return null; } }
+async function zip(files){
+  const enc=new TextEncoder(), parts=[], cen=[]; let off=0;
+  const d=new Date(), dt=((d.getFullYear()-1980)<<9)|((d.getMonth()+1)<<5)|d.getDate(), tm=(d.getHours()<<11)|(d.getMinutes()<<5)|(d.getSeconds()>>1);
+  for(const [name,text] of files){
+    const n=enc.encode(name), raw=enc.encode(text), z=await deflate(raw), body=z||raw, m=z?8:0, crc=crc32(raw);
+    const h=new DataView(new ArrayBuffer(30)); h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(8,m,true);h.setUint16(10,tm,true);h.setUint16(12,dt,true);h.setUint32(14,crc,true);h.setUint32(18,body.length,true);h.setUint32(22,raw.length,true);h.setUint16(26,n.length,true);
+    const c=new DataView(new ArrayBuffer(46)); c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(10,m,true);c.setUint16(12,tm,true);c.setUint16(14,dt,true);c.setUint32(16,crc,true);c.setUint32(20,body.length,true);c.setUint32(24,raw.length,true);c.setUint16(28,n.length,true);c.setUint32(42,off,true);
+    parts.push(new Uint8Array(h.buffer),n,body); cen.push(new Uint8Array(c.buffer),n); off+=30+n.length+body.length;
+  }
+  const cl=cen.reduce((a,b)=>a+b.length,0), e=new DataView(new ArrayBuffer(22)); e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,cl,true);e.setUint32(16,off,true);
+  return new Blob([...parts,...cen,new Uint8Array(e.buffer)]).arrayBuffer();
+}
+
+/* ---------- sensors ---------- */
+async function askPermission(){
+  const jobs=[]; // both must start inside the same tap on iPhone
+  for(const E of [window.DeviceMotionEvent,window.DeviceOrientationEvent]) if(E && typeof E.requestPermission==="function") jobs.push(E.requestPermission());
+  const r=await Promise.all(jobs); return r.every(x=>x==="granted");
+}
+function capture(){
+  const m=[],o=[];
+  const fm=e=>{ const g=e.accelerationIncludingGravity||{},a=e.acceleration||{},r=e.rotationRate||{}; m.push([e.timeStamp,g.x,g.y,g.z,a.x,a.y,a.z,r.alpha,r.beta,r.gamma]); };
+  const fo=e=>{ o.push([e.timeStamp,e.alpha,e.beta,e.gamma]); };
+  addEventListener("devicemotion",fm); addEventListener("deviceorientation",fo);
+  return {m,o,stop(){ removeEventListener("devicemotion",fm); removeEventListener("deviceorientation",fo); }};
+}
+const wait = ms => new Promise(r=>setTimeout(r,ms));
+const mean = a => a.reduce((x,y)=>x+y,0)/a.length;
+async function calibrate(){
+  busy=true; msg="";
+  let ok=false; try{ ok=await askPermission(); }catch(e){}
+  if(!ok){ busy=false; msg=t().denied; return render(); }
+  msg=t().calWait; render(); await wait(1000);
+  const c=capture(); await wait(3000); c.stop(); busy=false; msg="";
+  const g=c.m.filter(r=>r[1]!=null&&r[2]!=null&&r[3]!=null);
+  if(g.length<20){ msg=t().noSensor; return render(); }
+  if(!c.m.some(r=>r[7]!=null&&r[8]!=null&&r[9]!=null)){ msg=t().noGyro; return render(); }
+  const x=mean(g.map(r=>r[1])),y=mean(g.map(r=>r[2])),z=mean(g.map(r=>r[3])), sd=Math.sqrt(mean(g.map(r=>(r[3]-z)**2)));
+  if(Math.abs(z)<8.8||Math.abs(z)>10.8||Math.hypot(x,y)>2.5||sd>0.5){ msg=t().notFlat; return render(); }
+  // Screen up must read about +9.8 on z. iPhones have reported -9.8, so flip when needed.
+  cal={flip:z<0, z, hz:(g.length-1)/((g[g.length-1][0]-g[0][0])/1000)};
+  view="home"; render(); flush();
+}
+
+/* ---------- sound and screen ---------- */
+let ac, lock=null;
+function audioOn(){ try{ ac=ac||new (window.AudioContext||window.webkitAudioContext)(); ac.resume(); }catch(e){} }
+function beep(n){ try{ for(let i=0;i<n;i++){ const o=ac.createOscillator(),g=ac.createGain(); o.frequency.value=880; g.gain.value=.3; o.connect(g).connect(ac.destination); o.start(ac.currentTime+i*.3); o.stop(ac.currentTime+i*.3+.18);} }catch(e){} if(navigator.vibrate) navigator.vibrate(Array(n*2-1).fill(180)); }
+async function lockOn(){ try{ lock=await navigator.wakeLock.request("screen"); }catch(e){ lock=null; } }
+function lockOff(){ try{ lock&&lock.release(); }catch(e){} lock=null; }
+
+/* ---------- one recording ---------- */
+let abort=null;
+async function record(activity,round){
+  if(busy) return; busy=true; msg=""; audioOn(); lockOn();
+  const secs = activity==="test"?30:CONFIG.SECONDS, box=$("rec"), body=$("recBody"), clock=$("clock"); let why=null;
+  abort = w => { why = why||w; };
+  $("cancel").textContent=t().hold; box.className="on";
+  const lead = activity==="pocket"||activity==="mount"||activity==="call" ? 10 : 5;
+  for(let i=lead;i>0&&!why;i--){ clock.textContent=t().ready; body.innerHTML='<div class="big">'+i+'</div>'; await wait(1000); }
+  let cap=null, t0=0;
+  if(!why){
+    if(activity==="read"){ box.classList.add("open"); body.innerHTML=Array(4).fill(READ[S.lang]).flat().map(p=>"<p>"+p+"</p>").join(""); body.scrollTop=0; }
+    else if(activity==="type"){ box.classList.add("open"); body.innerHTML='<p class="mute">'+t().typeH+'</p><p>'+COPY[S.lang]+'</p><textarea autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>'; body.querySelector("textarea").focus(); }
+    else body.innerHTML="<div>"+t().names[activity]+"</div>";
+    beep(1); cap=capture(); t0=performance.now();
+    while(!why){ const left=secs-(performance.now()-t0)/1000; if(left<=0) break; clock.textContent=Math.floor(left/60)+":"+String(Math.floor(left%60)).padStart(2,"0"); await wait(200); }
+    cap.stop();
+  }
+  const t1=performance.now(); if(document.activeElement) document.activeElement.blur();
+  box.className=""; body.innerHTML=""; lockOff(); abort=null; busy=false;
+  if(why){ msg = why==="hidden"?t().abortHidden:t().cancelled; return render(); }
+  beep(3);
+  const rows=cap.m.filter(r=>r[1]!=null), rec=await build(activity,round,rows,cap.o,t0,t1,secs);
+  if(rec.problem){ pendingBad=rec; view="bad"; return render(); }
+  await keep(rec);
+}
+async function build(activity,round,m,o,t0,t1,secs){
+  const k=cal.flip?-1:1, D=Math.PI/180, base=performance.timeOrigin||(Date.now()-performance.now());
+  const f=(v,d)=>v==null||!isFinite(v)?"":(+v).toFixed(d);
+  const head=ts=>Math.round((base+ts)*1000)+"000,"+((ts-t0)/1000).toFixed(4)+",";
+  const csv=(h,rows)=>h+"\n"+rows.join("\n")+"\n";
+  let gap=m.length?Math.max(m[0][0]-t0,t1-m[m.length-1][0]):1e9; for(let i=1;i<m.length;i++) gap=Math.max(gap,m[i][0]-m[i-1][0]);
+  const hz=m.length>1?(m.length-1)/((m[m.length-1][0]-m[0][0])/1000):0;
+  const problem = hz<40?"qHz":gap>500?"qGap":null;
+  const id=uid(), name=[S.pid,PLATFORM,activity,round].join("_")+".zip";
+  const meta={recording_id:id,file_name:name,participant:S.pid,platform:PLATFORM,phone_model:S.model,activity,round,planned_seconds:secs,sample_rate_hz:hz.toFixed(2),longest_gap_ms:gap.toFixed(0),samples:m.length,quality:problem||"ok",acceleration_sign_flipped:cal.flip,calibration_z:cal.z.toFixed(3),units_acceleration:"m/s^2",units_gyroscope:"rad/s",units_orientation:"degrees",start_utc:new Date(base+t0).toISOString(),timezone_offset_minutes:-new Date().getTimezoneOffset(),screen_language:S.lang,collector_version:"1.0",user_agent:ua};
+  const q=v=>'"'+String(v).replace(/"/g,'""')+'"';
+  const H="time,seconds_elapsed,";
+  const data=await zip([
+    ["TotalAcceleration.csv",csv(H+"x,y,z",m.map(r=>head(r[0])+[f(k*r[1],5),f(k*r[2],5),f(k*r[3],5)].join(",")))],
+    ["Accelerometer.csv",csv(H+"x,y,z",m.filter(r=>r[4]!=null).map(r=>head(r[0])+[f(k*r[4],5),f(k*r[5],5),f(k*r[6],5)].join(",")))],
+    ["Gyroscope.csv",csv(H+"x,y,z",m.filter(r=>r[7]!=null).map(r=>head(r[0])+[f(r[7]*D,6),f(r[8]*D,6),f(r[9]*D,6)].join(",")))],
+    ["Orientation.csv",csv(H+"alpha,beta,gamma",o.filter(r=>r[2]!=null).map(r=>head(r[0])+[f(r[1],4),f(r[2],4),f(r[3],4)].join(",")))],
+    ["Metadata.csv",csv("key,value",Object.entries(meta).map(([a,b])=>a+","+q(b)))]
+  ]);
+  return {id,name,pid:S.pid,platform:PLATFORM,activity,round,data,size:data.byteLength,sent:false,problem};
+}
+async function keep(rec){
+  try{ await putRec(rec); await loadRecs(); }catch(e){ recs.push(rec); }
+  pendingBad=null; view="home"; render(); flush();
+}
+
+/* ---------- upload ---------- */
+const urlSet = () => /^https:\/\/.+/.test(CONFIG.UPLOAD_URL);
+function b64(buf){ const u=new Uint8Array(buf); let s=""; for(let i=0;i<u.length;i+=32768) s+=String.fromCharCode.apply(null,u.subarray(i,i+32768)); return btoa(s); }
+async function flush(){
+  if(sending||busy||!urlSet()) return;
+  const q=recs.filter(r=>!r.sent&&r.data); if(!q.length) return;
+  sending=true; msg=""; render();
+  for(const r of q){
+    if(busy) break; // never upload during a recording
+    const c=new AbortController(), tm=setTimeout(()=>c.abort(),90000); let j=null;
+    try{ const a=await fetch(CONFIG.UPLOAD_URL,{method:"POST",body:JSON.stringify({code:S.code,id:r.id,name:r.name,size:r.size,data:b64(r.data)}),signal:c.signal}); j=await a.json(); }catch(e){}
+    clearTimeout(tm);
+    if(j&&j.ok&&j.size===r.size){ r.sent=true; r.data=null; try{ await putRec(r); }catch(e){} if(!busy) render(); }
+    else { msg = j&&j.error==="code"?t().badCode:t().upFail; break; }
+  }
+  sending=false; if(!busy) render();
+}
+async function savePhone(){
+  const files=recs.filter(r=>!r.sent&&r.data).map(r=>new File([r.data],r.name,{type:"application/zip"}));
+  if(navigator.canShare&&navigator.canShare({files})){ try{ await navigator.share({files}); }catch(e){} return; }
+  for(const f of files){ const a=document.createElement("a"); a.href=URL.createObjectURL(f); a.download=f.name; a.click(); await wait(400); }
+}
+
+/* ---------- screens ---------- */
+function nextTask(){ for(let n=1;n<=ROUNDS;n++) for(const a of S.order[n-1]) if(!has(a,n)) return [a,n]; return null; }
+function render(){
+  if($("rec").className) return;
+  const L=t(), A=$("app"); document.documentElement.lang=S.lang==="zh"?"zh-CN":"en"; document.title=L.title; $("title").textContent=L.title; $("lang").textContent=L.other;
+  const W=msg?'<div class="warn" role="alert">'+esc(msg)+'</div>':"";
+  if(view==="setup"){
+    A.innerHTML='<div class="card"><h2>'+L.consentH+'</h2><ul>'+L.consent.map(x=>"<li>"+x+"</li>").join("")+'</ul><p class="mute">'+L.contact+": "+esc(CONFIG.CONTACT)+'</p><label class="check"><input type="checkbox" id="c1"><span>'+L.agree+'</span></label><label class="check"><input type="checkbox" id="c2"><span>'+L.parked+'</span></label></div>'
+     +'<div class="card"><label for="pid">'+L.pid+'</label><input type="text" id="pid" autocapitalize="characters" autocomplete="off" placeholder="'+L.pidHint+'" value="'+esc(S.pid||"")+'"><label for="code">'+L.code+'</label><input type="text" id="code" autocapitalize="off" autocomplete="off" value="'+esc(S.code||"")+'"><label for="model">'+L.model+'</label><input type="text" id="model" autocomplete="off" placeholder="'+L.modelHint+'" value="'+esc(S.model||"")+'">'+W+'<button class="go" id="next" style="margin-top:16px">'+L.next+'</button></div>';
+    $("next").onclick=()=>{
+      const pid=$("pid").value.trim().toUpperCase(), code=$("code").value.trim(), model=$("model").value.trim().slice(0,60);
+      if(!code||!model||!$("c1").checked||!$("c2").checked) msg=L.needAll; else if(!/^P\d{2,3}$/.test(pid)) msg=L.badPid; else msg="";
+      if(S.pid!==pid||!S.order) S.order=Array.from({length:ROUNDS},()=>shuffle(ACT));
+      S.pid=pid;S.code=code;S.model=model; saveS();
+      if(msg){ const a=$("c1").checked,b=$("c2").checked; render(); $("c1").checked=a;$("c2").checked=b; } else { view="cal"; render(); scrollTo(0,0); }
+    };
+  } else if(view==="cal"){
+    A.innerHTML='<div class="card"><h2>'+L.calH+'</h2><ul>'+L.cal.map(x=>"<li>"+x+"</li>").join("")+'</ul>'+W+(("wakeLock" in navigator)?"":'<div class="warn">'+L.noLock+'</div>')+'<button class="go" id="cg"'+(busy?" disabled":"")+'>'+L.calGo+'</button></div>';
+    $("cg").onclick=calibrate;
+  } else if(view==="bad"){
+    A.innerHTML='<div class="card"><h2>'+L.qBad+'</h2><p>'+L[pendingBad.problem]+'</p><button class="go" id="rd">'+L.redo+'</button><button id="kp">'+L.keep+'</button></div>';
+    $("rd").onclick=()=>{ const r=pendingBad; pendingBad=null; view="home"; record(r.activity,r.round); }; $("kp").onclick=()=>keep(pendingBad);
+  } else {
+    const n=nextTask(), cnt=ACT.reduce((a,x)=>a+[1,2,3].filter(i=>has(x,i)).length,0), un=recs.filter(r=>!r.sent&&r.data).length;
+    let h='<div class="card"><p class="mute">'+esc(S.pid)+" · "+PLATFORM+" · "+L.speed+" "+cal.hz.toFixed(0)+' Hz</p>';
+    if(n) h+='<p class="mute" style="margin:0">'+L.nextUp+" · "+L.round+" "+n[1]+'</p><h2>'+L.names[n[0]]+'</h2><p>'+L.how[n[0]]+'</p>'+W+'<button class="go" id="st">'+L.start+'</button>'+(cnt===0&&!has("test",1)?'<button id="ts">'+L.test+'</button>':"");
+    else h+='<h2>'+L.allDone+'</h2>'+W+(un?"":"<p>"+L.allSent+"</p>");
+    h+='</div>';
+    if(un) h+='<div class="card"><p>'+(urlSet()?L.dontClose:L.noUrl)+'</p>'+(urlSet()?'<button class="go" id="sn"'+(sending?" disabled":"")+'>'+(sending?L.sending:L.sendNow)+" ("+un+')</button>':"")+'<button id="sv">'+L.save+'</button></div>';
+    h+='<div class="card"><h2 style="font-size:19px">'+L.home+'</h2><p class="mute" style="margin:0">'+cnt+" / 15 "+L.done+'</p><div class="bar"><i style="width:'+(cnt/15*100)+'%"></i></div><table><tr><th></th><th>1</th><th>2</th><th>3</th></tr>'
+      +ACT.map(a=>"<tr><td>"+L.names[a]+"</td>"+[1,2,3].map(i=>{const r=has(a,i);return "<td>"+(r?(r.sent?'<span class="ok" title="'+L.sent+'">✓</span>':'<span title="'+L.wait+'">●</span>'):"–")+"</td>";}).join("")+"</tr>").join("")
+      +'</table><p class="mute" style="margin:10px 0">✓ '+L.sent+" &nbsp; ● "+L.wait+'</p><button class="small" id="dt">'+L.details+'</button></div>';
+    A.innerHTML=h;
+    if($("st")) $("st").onclick=()=>record(n[0],n[1]); if($("ts")) $("ts").onclick=()=>record("test",1);
+    if($("sn")) $("sn").onclick=flush; if($("sv")) $("sv").onclick=savePhone; $("dt").onclick=()=>{ view="setup"; msg=""; render(); };
+  }
+}
+$("lang").onclick=()=>{ if(busy) return; S.lang=S.lang==="zh"?"en":"zh"; msg=""; saveS(); render(); };
+let hold; const hs=e=>{ e.preventDefault(); clearTimeout(hold); hold=setTimeout(()=>abort&&abort("cancel"),1200); }, he=()=>clearTimeout(hold);
+$("cancel").addEventListener("pointerdown",hs); for(const e of ["pointerup","pointerleave","pointercancel"]) $("cancel").addEventListener(e,he);
+$("cancel").addEventListener("contextmenu",e=>e.preventDefault());
+document.addEventListener("visibilitychange",()=>{ if(document.hidden&&abort) abort("hidden"); });
+addEventListener("beforeunload",e=>{ if(busy||recs.some(r=>!r.sent&&r.data)) e.preventDefault(); });
+render(); loadRecs().then(render).catch(()=>{});
+try{ navigator.storage&&navigator.storage.persist&&navigator.storage.persist(); }catch(e){}
+</script>
+</body>
+</html>
